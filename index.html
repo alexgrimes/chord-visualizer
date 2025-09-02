@@ -2031,6 +2031,13 @@
             return noteToSemitone(note) === noteToSemitone(rootNote);
         }
 
+        function isChordRoot(note, chord) {
+            if (!chord || !chord.notes || chord.notes.length === 0) return false;
+            // The first note in the chord.notes array is the root
+            const chordRoot = chord.notes[0];
+            return noteToSemitone(note) === noteToSemitone(chordRoot);
+        }
+
         function isChordTone(note, chord) {
             if (!chord || !chord.notes) return false;
             const noteSemi = noteToSemitone(note);
@@ -2230,6 +2237,9 @@
             if (progressionKeySelect) {
                 progressionKeySelect.value = key;
             }
+            
+            // Reset fretboard zoom when key changes
+            resetZoom();
             
             updateKeyInfo();
             updateFretboard();
@@ -2469,8 +2479,16 @@
                     let noteClass = '';
                     let showNote = false;
                     
-                    // Priority: chord tones > root notes (only if no chord selected) > scale notes
-                    if (selectedChord && isChordTone(note, selectedChord)) {
+                    // Priority: chord root (orange) > chord tones > scale root (only if no chord) > scale notes
+                    if (selectedChord && isChordRoot(note, selectedChord)) {
+                        // Use the exact spelling from the chord for the root
+                        const correctChordNoteName = getCorrectChordNoteName(semitone, selectedChord);
+                        if (correctChordNoteName) {
+                            note = correctChordNoteName;
+                        }
+                        noteClass = 'root'; // Orange highlighting for chord root
+                        showNote = true;
+                    } else if (selectedChord && isChordTone(note, selectedChord)) {
                         // Use the exact spelling from the chord
                         const correctChordNoteName = getCorrectChordNoteName(semitone, selectedChord);
                         if (correctChordNoteName) {
