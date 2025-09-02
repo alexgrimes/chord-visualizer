@@ -1027,6 +1027,38 @@
                 padding-top: 10px;
                 justify-content: center;
             }
+            
+            /* Mobile Layout Reordering: Chord Progression → Instruments → Fretboard */
+            .info-panel {
+                flex-direction: column;
+            }
+            
+            .key-info {
+                order: 1; /* Chord progression first */
+            }
+            
+            .instrument-panel {
+                order: 2; /* Instruments second */
+            }
+            
+            .fretboard {
+                order: 3; /* Fretboard last */
+            }
+            
+            /* Make progression controls more prominent on mobile */
+            .progression-controls {
+                background: #f8f9fa;
+                border: 1px solid #dee2e6;
+                border-radius: 8px;
+                padding: 15px;
+                margin-bottom: 20px;
+            }
+            
+            .progression-controls h4 {
+                font-size: 18px;
+                margin-bottom: 15px;
+                color: #495057;
+            }
         }
     </style>
 </head>
@@ -2056,11 +2088,34 @@
         let currentMeasure = 0;
         let audioContext = null;
         let isPlaying = false;
+        let isMobileAudioUnlocked = false;
         
         // Additional progression state for enhanced staff system
         let isLooping = true;
         let countInActive = false;
         let cursorPosition = 0;
+
+        // Mobile audio unlock function
+        function unlockMobileAudio() {
+            if (isMobileAudioUnlocked) return;
+            
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            
+            if (audioContext.state === 'suspended') {
+                audioContext.resume().then(() => {
+                    console.log('Mobile audio unlocked!');
+                    isMobileAudioUnlocked = true;
+                });
+            } else {
+                isMobileAudioUnlocked = true;
+            }
+        }
+
+        // Add mobile audio unlock listeners
+        document.addEventListener('touchstart', unlockMobileAudio, { once: true });
+        document.addEventListener('click', unlockMobileAudio, { once: true });
 
         // Initialize the app
         function init() {
@@ -2945,6 +3000,11 @@
                 // Initialize audio context if needed
                 if (!audioContext) {
                     audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                // Ensure mobile audio is unlocked
+                if (!isMobileAudioUnlocked) {
+                    unlockMobileAudio();
                 }
                 
                 if (audioContext.state === 'suspended') {
