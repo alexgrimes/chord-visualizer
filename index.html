@@ -672,6 +672,49 @@
             align-items: center;
             margin-top: 15px;
         }
+
+        /* Cadence Controls */
+        .cadence-controls {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f0f8ff;
+            border: 1px solid #4a90e2;
+            border-radius: 8px;
+        }
+
+        .cadence-controls h5 {
+            margin: 0 0 10px 0;
+            color: #2c5282;
+            font-size: 14px;
+        }
+
+        .cadence-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .cadence-btn {
+            background: linear-gradient(135deg, #4a90e2 0%, #357abd 100%);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .cadence-btn:hover {
+            background: linear-gradient(135deg, #357abd 0%, #2c5282 100%);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .cadence-btn:active {
+            transform: translateY(0);
+        }
         
         /* Responsive design */
         @media (max-width: 768px) {
@@ -1165,6 +1208,14 @@
                             <input type="checkbox" id="loopProgression" checked>
                             Loop
                         </label>
+                    </div>
+                    
+                    <!-- Cadence Controls -->
+                    <div class="cadence-controls" id="cadenceControls" style="display: none;">
+                        <h5>Suggested Cadences</h5>
+                        <div class="cadence-buttons" id="cadenceButtons">
+                            <!-- Cadence buttons will be generated here -->
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2038,6 +2089,154 @@
             return noteToSemitone(note) === noteToSemitone(chordRoot);
         }
 
+        // Cadence System
+        function getCadencesForChord(chordSymbol, key) {
+            const cadences = [];
+            
+            if (!chordSymbol || !key) return cadences;
+            
+            // Define common cadences based on chord function
+            const cadencePatterns = {
+                // Dominant function (V, V7, vii°) -> Tonic resolutions
+                'V': [
+                    { name: 'Authentic', target: 'I', description: 'Strong resolution to tonic' },
+                    { name: 'Deceptive', target: 'vi', description: 'Surprise resolution to relative minor' }
+                ],
+                'V7': [
+                    { name: 'Authentic', target: 'I', description: 'Classic V7→I resolution' },
+                    { name: 'Deceptive', target: 'vi', description: 'V7→vi deceptive cadence' }
+                ],
+                'vii°': [
+                    { name: 'Leading Tone', target: 'I', description: 'Leading tone resolution' }
+                ],
+                
+                // Subdominant function (IV, ii) -> Dominant or Tonic
+                'IV': [
+                    { name: 'Plagal', target: 'I', description: 'Amen cadence' },
+                    { name: 'Subdominant', target: 'V', description: 'IV→V motion' }
+                ],
+                'ii': [
+                    { name: 'ii-V', target: 'V', description: 'Classic ii→V motion' },
+                    { name: 'ii-V-I', target: 'V7', description: 'Setup for V7→I' }
+                ],
+                'ii7': [
+                    { name: 'ii7-V7', target: 'V7', description: 'Jazz ii7→V7 progression' }
+                ],
+                
+                // Tonic function (I, vi) -> Any direction
+                'I': [
+                    { name: 'Circle of 5ths', target: 'vi', description: 'I→vi motion' },
+                    { name: 'To Subdominant', target: 'IV', description: 'I→IV progression' },
+                    { name: 'To Dominant', target: 'V', description: 'I→V progression' }
+                ],
+                'vi': [
+                    { name: 'vi-IV', target: 'IV', description: 'Popular vi→IV motion' },
+                    { name: 'vi-ii', target: 'ii', description: 'vi→ii progression' },
+                    { name: 'Relative Major', target: 'I', description: 'Return to tonic' }
+                ],
+                
+                // Other common progressions
+                'iii': [
+                    { name: 'iii-vi', target: 'vi', description: 'iii→vi motion' },
+                    { name: 'iii-IV', target: 'IV', description: 'iii→IV progression' }
+                ]
+            };
+            
+            // Get Roman numeral for current chord
+            const currentRoman = generateRomanNumeralForChord(chordSymbol, key);
+            
+            // Find matching cadences
+            if (cadencePatterns[currentRoman]) {
+                cadencePatterns[currentRoman].forEach(pattern => {
+                    const targetChord = romanToChordSymbol(pattern.target, key);
+                    if (targetChord) {
+                        cadences.push({
+                            name: pattern.name,
+                            description: pattern.description,
+                            targetRoman: pattern.target,
+                            targetChord: targetChord,
+                            displayText: `${pattern.name} →${pattern.target}`
+                        });
+                    }
+                });
+            }
+            
+            return cadences;
+        }
+
+        function romanToChordSymbol(roman, key) {
+            const keyData = keys[key];
+            if (!keyData) return null;
+            
+            const scale = keyData.scale;
+            const isMinor = key.includes('m');
+            
+            // Roman numeral to scale degree mapping
+            const romanMap = {
+                'I': 0, 'ii': 1, 'iii': 2, 'IV': 3, 'V': 4, 'vi': 5, 'vii°': 6,
+                'i': 0, 'ii°': 1, 'III': 2, 'iv': 3, 'v': 4, 'VI': 5, 'VII': 6
+            };
+            
+            const degree = romanMap[roman];
+            if (degree === undefined) return null;
+            
+            const root = scale[degree];
+            
+            // Determine chord quality based on roman numeral
+            if (roman === 'V7') return root + '7';
+            if (roman === 'ii7') return root + 'm7';
+            if (roman === 'vii°') return root + 'dim';
+            if (roman === 'ii°') return root + 'dim';
+            if (roman.toLowerCase() === roman) return root + 'm'; // lowercase = minor
+            return root; // uppercase = major
+        }
+
+        function showCadenceOptions(chordSymbol, key) {
+            const cadenceControls = document.getElementById('cadenceControls');
+            const cadenceButtons = document.getElementById('cadenceButtons');
+            
+            if (!chordSymbol || !key) {
+                cadenceControls.style.display = 'none';
+                return;
+            }
+            
+            const cadences = getCadencesForChord(chordSymbol, key);
+            
+            if (cadences.length === 0) {
+                cadenceControls.style.display = 'none';
+                return;
+            }
+            
+            // Clear existing buttons
+            cadenceButtons.innerHTML = '';
+            
+            // Create cadence buttons
+            cadences.forEach(cadence => {
+                const button = document.createElement('button');
+                button.className = 'cadence-btn';
+                button.textContent = cadence.displayText;
+                button.title = cadence.description;
+                button.onclick = () => applyCadence(cadence.targetChord);
+                cadenceButtons.appendChild(button);
+            });
+            
+            cadenceControls.style.display = 'block';
+        }
+
+        function applyCadence(targetChord) {
+            // Find the next empty measure and add the target chord
+            const nextEmptyIndex = progressionMeasures.findIndex(chord => chord === null);
+            
+            if (nextEmptyIndex !== -1) {
+                // Add the cadence chord to the next measure
+                progressionMeasures[nextEmptyIndex] = getChordData(targetChord, selectedKey);
+                updateProgressionChart();
+                
+                // Show new cadence options for the newly added chord
+                showCadenceOptions(targetChord, selectedKey);
+            }
+        }
+
         function isChordTone(note, chord) {
             if (!chord || !chord.notes) return false;
             const noteSemi = noteToSemitone(note);
@@ -2426,6 +2625,9 @@
                     };
                     progressionMeasures[currentMeasure] = chordCopy;
                     updateProgressionChart();
+                    
+                    // Show cadence options for the newly added chord
+                    showCadenceOptions(chordCopy.symbol, selectedKey);
                     
                     // Move to next measure
                     currentMeasure = (currentMeasure + 1) % progressionMeasures.length;
@@ -2993,6 +3195,9 @@
             document.querySelector('.play-progression-btn').textContent = 'Play';
             document.getElementById('countInDisplay').style.display = 'none';
             document.getElementById('beatIndicator').style.display = 'none';
+            
+            // Hide cadence options
+            document.getElementById('cadenceControls').style.display = 'none';
             
             // Clear any chord highlighting
             selectedChord = null;
